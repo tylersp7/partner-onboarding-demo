@@ -229,7 +229,16 @@ export class Orchestrator {
   run(id: string): Promise<void> {
     const existing = this.running.get(id);
     if (existing) return existing;
-    const p = this.runInner(id).finally(() => this.running.delete(id));
+    const p = this.runInner(id)
+      .catch((err: unknown) => {
+        // The row stays as it was (e.g. "provisioning"), so a worker restart picks it up.
+        try {
+          this.store.audit(id, 'worker', 'run_error', { error: err instanceof Error ? err.message : String(err) });
+        } catch {
+          // the database itself is unavailable; nothing more to record
+        }
+      })
+      .finally(() => this.running.delete(id));
     this.running.set(id, p);
     return p;
   }
@@ -264,7 +273,7 @@ export class Orchestrator {
       const outcome = await this.provisionStep(signup, system, results);
       if (!outcome.ok) {
         this.store.tx(() => {
-          this.store.casStatus(id, ['provisioning'], 'blocked', { blocked_reason: outcome.reason });
+          if (!this.store.casStatus(id, ['provisioning'], 'blocked', { blocked_reason: outcome.reason })) return;
           this.store.audit(id, 'worker', 'provisioning_blocked', { system, reason: outcome.reason, needs: 'operator resume' });
           this.notify(id, 'signup.delayed', { status: 'blocked' });
         });
@@ -275,7 +284,7 @@ export class Orchestrator {
     }
 
     this.store.tx(() => {
-      this.store.casStatus(id, ['provisioning'], 'active');
+      if (!this.store.casStatus(id, ['provisioning'], 'active')) return;
       this.store.audit(id, 'worker', 'signup_active', { ...results, ...details });
       this.notify(id, 'signup.active', {
         status: 'active',

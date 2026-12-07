@@ -123,6 +123,45 @@ describe('recovery', () => {
   });
 });
 
+describe('run guards', () => {
+  it('a run whose signup was finished elsewhere writes no second "active" audit entry or webhook', async () => {
+    const stack = await testStack();
+    try {
+      // Simulates a second worker finishing the same signup while this run is mid-call.
+      stack.stubs.api_keys.onCreate = () => {
+        const [row] = stack.store.listSignupsWithStatus(['provisioning']);
+        stack.store.casStatus(row!.id, ['provisioning'], 'active');
+      };
+      const id = await submitAndApprove(stack);
+      stack.stubs.api_keys.onCreate = null;
+      assert.equal(stack.store.getSignup(id)!.status, 'active');
+      assert.equal(actions(stack, id).filter((a) => a === 'signup_active').length, 0);
+      assert.equal(stack.store.outboxFor(id).filter((o) => o.event_type === 'signup.active').length, 0);
+    } finally {
+      await stack.close();
+    }
+  });
+
+  it('a run that throws is audited and left for a worker restart, not an unhandled rejection', async () => {
+    const stack = await testStack();
+    try {
+      stack.stubs.api_keys.setDown(true);
+      const id = await submitAndApprove(stack);
+      assert.equal(stack.store.getSignup(id)!.status, 'blocked');
+      // Corrupt a stored step so the resumed run throws while reading it.
+      stack.store.db.prepare(`UPDATE provisioning_steps SET external_detail = '{bad' WHERE signup_id = ? AND system = 'crm'`).run(id);
+      stack.stubs.api_keys.setDown(false);
+      assert.equal((await api(stack, 'POST', `/signups/${id}/resume`, { operator: 'ops@example.test' })).status, 200);
+      await stack.orchestrator.settle();
+      assert.equal(stack.store.getSignup(id)!.status, 'provisioning');
+      const err = stack.store.auditFor(id).find((e) => e.action === 'run_error')!;
+      assert.match(String(err.detail.error), /JSON/);
+    } finally {
+      await stack.close();
+    }
+  });
+});
+
 describe('partner webhooks', () => {
   it('partner endpoint down: deliveries retry with backoff, in order, and the status page stays correct', async () => {
     const stack = await testStack({ webhookRetry: { baseMs: 1000, maxMs: 60_000, maxAttempts: 6 } });
@@ -171,6 +210,8 @@ describe('partner webhooks', () => {
       assert.equal(row.status, 'dead');
       assert.equal(row.attempts, 3);
       assert.ok(actions(stack, id).includes('webhook_dead'));
+      const page = await api(stack, 'GET', `/status/${id}`);
+      assert.equal(page.body.updates[0].state, 'failed');
 
       stack.partner.setDown(false);
       const forged = await fetch(stack.partner.callbackUrl, {

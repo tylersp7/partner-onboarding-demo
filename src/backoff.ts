@@ -10,7 +10,7 @@ export interface BackoffPolicy {
 /**
  * Exponential backoff with "equal jitter": the ceiling doubles per failed
  * attempt (capped at maxMs); half of it is fixed and half is random, so delays
- * always grow but many clients retrying at once spread out.
+ * grow until the cap and many clients retrying at once spread out.
  *
  * @param failedAttempt the attempt that just failed, starting at 1
  * @param random a source in [0, 1); injected so tests are deterministic

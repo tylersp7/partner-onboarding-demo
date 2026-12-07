@@ -16,9 +16,17 @@ one test red.
 | M5 | `src/workflow.ts`: nothing is retryable | 21 pass, **2 fail** |
 | M6 | `src/stubs/system.ts`: stub ignores `Idempotency-Key` | 20 pass, **3 fail** |
 
+## Review fixes (2026-12-06)
+
+Two tests were added with the review fixes. Each failed on the earlier commit 827f484d
+and passes after the fix:
+
+- "a run whose signup was finished elsewhere writes no second active audit entry or webhook"
+- "a run that throws is audited and left for a worker restart, not an unhandled rejection"
+
 ## Checks on the final head
 
-- `npm test`: 23/23 pass
+- `npm test`: 25/25 pass
 - `npm run typecheck`: clean (TypeScript 5.9.3)
 - `npm run demo`: exits 0 and prints "every system holds exactly one record per active partner"
 - `npm start` + the curl steps in the README: signup → 503 ×2 on billing → active, three webhooks delivered

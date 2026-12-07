@@ -5,7 +5,7 @@ const LABELS: Record<SignupStatus, string> = {
   pending_approval: 'Received: waiting for review',
   approved: 'Approved: setting up your account',
   provisioning: 'Approved: setting up your account',
-  blocked: 'Approved: setup is delayed and our team has been alerted',
+  blocked: 'Approved: setup is delayed and our team will follow up',
   active: 'Active',
   rejected: 'Not approved',
 };
@@ -22,7 +22,7 @@ export interface PartnerStatus {
   status: SignupStatus;
   label: string;
   steps: Array<{ name: string; done: boolean }>;
-  updates: Array<{ at: string; type: string; delivered: boolean }>;
+  updates: Array<{ at: string; type: string; delivered: boolean; state: 'sent' | 'queued' | 'failed' }>;
   updated_at: string;
 }
 
@@ -35,7 +35,12 @@ export function partnerStatus(store: Store, id: string): PartnerStatus | null {
     status: s.status,
     label: LABELS[s.status],
     steps: store.getSteps(id).map((st) => ({ name: STEP_NAMES[st.system], done: st.status === 'succeeded' })),
-    updates: store.outboxFor(id).map((o) => ({ at: o.created_at, type: o.event_type, delivered: o.status === 'delivered' })),
+    updates: store.outboxFor(id).map((o) => ({
+      at: o.created_at,
+      type: o.event_type,
+      delivered: o.status === 'delivered',
+      state: o.status === 'delivered' ? 'sent' : o.status === 'dead' ? 'failed' : 'queued',
+    })),
     updated_at: s.updated_at,
   };
 }
@@ -46,7 +51,7 @@ const esc = (v: string) =>
 export function statusHtml(p: PartnerStatus): string {
   const steps = p.steps.map((s) => `<li class="${s.done ? 'done' : ''}">${s.done ? '✓' : '○'} ${esc(s.name)}</li>`).join('');
   const updates = p.updates
-    .map((u) => `<tr><td>${esc(u.at)}</td><td>${esc(u.type)}</td><td>${u.delivered ? 'sent' : 'queued'}</td></tr>`)
+    .map((u) => `<tr><td>${esc(u.at)}</td><td>${esc(u.type)}</td><td>${u.state}</td></tr>`)
     .join('');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

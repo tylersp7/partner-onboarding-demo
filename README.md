@@ -26,7 +26,7 @@ step is on the record.
 | **Retries with backoff** | Exponential backoff with jitter on 5xx, 429, timeouts and dropped connections; 4xx errors are not retried | demo scenario 1 (billing 503 ×2) |
 | **Recovery mid-run** | A dependency down past the retry budget parks the run as `blocked`; after a restart an operator resumes it and only the unfinished step runs | demo scenario 3, `recovery.test.ts` |
 | **Crash recovery** | A test SIGKILLs a real worker process after billing created the account but before it answered; a new worker finishes with no duplicate | `recovery.test.ts` |
-| **Status back to the partner** | Signed webhooks (HMAC-SHA256) from a transactional outbox, retried with backoff and delivered in order; plus a status page (HTML or JSON) | demo scenario 1, `GET /status/:id` |
+| **Status back to the partner** | Signed webhooks (HMAC-SHA256) from a transactional outbox, retried with backoff and delivered in order per signup; plus a status page (HTML or JSON) | demo scenario 1, `GET /status/:id` |
 | **Audit trail** | Every transition, attempt, retry, duplicate and operator action is written in the same transaction as the change it records | demo output (each line is an audit entry), `GET /signups/:id/audit` |
 
 ## Run it in under 5 minutes
@@ -37,7 +37,7 @@ don't need `npm install` to run the tests or the demo.
 ```bash
 git clone <this repo> partner-onboarding-demo
 cd partner-onboarding-demo
-npm test        # 23 tests
+npm test        # 25 tests
 npm run demo    # a readable run of the three scenarios
 ```
 
@@ -113,6 +113,20 @@ Faults you can inject on any stub (`:4811` CRM, `:4812` billing, `:4813` keys):
   already created. Undoing them (a saga's compensating steps) is out of scope.
 - **No performance or scale claims.** Nothing here was measured under load. The timings
   above are wall-clock time for this tiny run.
+- **Idempotency keys never expire here.** The stubs remember keys forever. Real providers
+  usually expire them (often after about 24 hours) and some store a 4xx result against
+  the key. A run blocked for longer than that, or resumed after a 400, can behave
+  differently against a real API.
+- **The partner never receives the API key secret.** Only its last four characters go
+  out in the `signup.active` webhook. Handing over the secret (a portal, a one-time
+  link) is out of scope.
+- **No alerting.** A blocked run writes an audit entry and tells the partner the setup is
+  delayed. Nothing pages an operator.
+- **Webhook ordering holds until a webhook is given up on.** After the retry budget, a
+  webhook is marked failed (shown on the status page) and later ones for that signup are
+  sent anyway.
+- **"Concurrent" tests are concurrent HTTP requests into one process.** They show the
+  database checks serialize them. They don't test several processes racing.
 - **Retry budgets are small on purpose** (4 attempts, 200 ms base) so the demo is quick.
 
 ## Architecture
@@ -153,8 +167,8 @@ Key decisions:
   idempotency key.
 - **A completed step is never called again.** On resume it is skipped and its stored id
   is reused, so a recovered run only touches what was unfinished.
-- **Blocked runs wait for a person.** After a restart, runs that were interrupted resume
-  by themselves. A run that exhausted its retries needs an operator to resume it, because
+- **Blocked runs wait for a person.** A worker started after a crash (`npm run worker`)
+  picks up runs that were interrupted mid-provisioning. A run that exhausted its retries needs an operator to resume it, because
   the dependency usually needs fixing first.
 - **The partner sees a label, not internals.** The status page says "setup is delayed";
   the 503 details stay in the operator's audit trail.

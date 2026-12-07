@@ -76,7 +76,9 @@ export class PartnerWebhookStub {
         this.seen.add(id);
         this.received.push({ id, type: String(body.type), signup_id: signupId, data: body.data ?? {} });
         sendJson(res, 200, { ok: true });
-      })();
+      })().catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'stub error' });
+      });
     });
     this.url = await listen(this.server, port);
     return this.url;
