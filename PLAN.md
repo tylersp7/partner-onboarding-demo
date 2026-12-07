@@ -1,6 +1,6 @@
 # Plan: partner-onboarding integration demo
 
-Status: draft for Tyler's go-ahead (2026-12-06). Nothing is built yet.
+Status: approved by Tyler 2026-12-06 and built; see README.md. Deviation: approval is an HTTP route only (no `npm run approve` script).
 
 **Purpose.** A small public demo that backs the "Integration & Workflow Acceleration"
 service: one partner-onboarding workflow, end to end, built the way a production
@@ -21,8 +21,7 @@ honest. (Python was the alternative; it would need a venv and pytest.)
    contact, plan, callback URL). A hand-written schema check rejects bad input with
    field-level errors (422). Good input becomes normalized `partner` + `contact` records
    (trimmed, lower-cased email, E.164-style phone, ISO country code). State: `pending_approval`.
-2. **Human approval.** An operator approves or rejects (`npm run approve -- <id>` or
-   `POST /signups/:id/approve`). State: `approved` → `provisioning`.
+2. **Human approval.** An operator approves or rejects (`POST /signups/:id/approve`). State: `approved` → `provisioning`.
 3. **Provisioning** to three simulated systems, in order: **CRM account → billing
    account → API key**. Each call carries an idempotency key `<request_id>:<system>`.
 4. **Status back to the partner.** A signed webhook (HMAC, runtime-generated synthetic

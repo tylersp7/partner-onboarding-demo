@@ -1,0 +1,21 @@
+{
+  "name": "partner-onboarding-demo",
+  "version": "0.1.0",
+  "description": "A small, synthetic partner-onboarding integration: validation, human approval, idempotent provisioning, retries, recovery and an audit trail.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "demo": "node scripts/demo.ts",
+    "start": "node src/main.ts",
+    "worker": "node src/worker.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3"
+  }
+}
