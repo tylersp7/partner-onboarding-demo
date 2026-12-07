@@ -35,7 +35,7 @@ You need **Node.js 24** (`node --version`). There are no runtime dependencies, s
 don't need `npm install` to run the tests or the demo.
 
 ```bash
-git clone <this repo> partner-onboarding-demo
+git clone https://github.com/tylersp7/partner-onboarding-demo.git
 cd partner-onboarding-demo
 npm test        # 25 tests
 npm run demo    # a readable run of the three scenarios
@@ -209,3 +209,7 @@ TypeScript/Node is a common stack for SaaS and fintech integration teams, and it
 what the author ships most. Node 24 runs `.ts` files directly and includes a test
 runner, an HTTP server and SQLite, so the demo has no runtime dependencies.
 TypeScript itself is a dev dependency, needed only for `npm run typecheck`.
+
+## Licence
+
+Source shared for review; no licence granted.
